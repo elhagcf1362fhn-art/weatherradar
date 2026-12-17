@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeatherRadar | هواشناسی</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Tahoma,Arial;
+ background:#081426;
+ color:white;
+}
+header{
+ padding:22px;
+ background:#10233d;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.logo{font-size:23px;font-weight:bold;color:#52c8ff}
+main{max-width:950px;margin:auto;padding:20px}
+h1{font-size:26px}
+.search{display:flex;gap:8px;margin:20px 0}
+input,button{
+ padding:13px;border:0;border-radius:10px;font-size:15px
+}
+input{flex:1;min-width:0;background:#203752;color:white}
+button{background:#159bd1;color:white;font-weight:bold}
+.card{
+ background:#142943;padding:20px;border-radius:18px;
+ margin:15px 0;
+}
+.temp{font-size:55px;font-weight:bold;margin:10px 0}
+.details{
+ display:grid;grid-template-columns:repeat(2,1fr);gap:12px
+}
+.detail{background:#203752;padding:15px;border-radius:12px}
+.hourly{display:flex;gap:12px;overflow:auto}
+.hour{
+ min-width:105px;background:#203752;padding:15px;
+ border-radius:12px;text-align:center
+}
+footer{text-align:center;color:#8da6c2;padding:25px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">WeatherRadar 🌧️</div>
+ <span>هواشناسی زنده</span>
+</header>
+<main>
+ <h1>آب‌وهوای شهر شما</h1>
+ <p>پیش‌بینی دقیق هواشناسی و بارندگی</p>
+ <div class="search">
+  <input id="city" placeholder="نام شهر را انگلیسی بنویسید">
+  <button onclick="searchCity()">جستجو</button>
+ </div>
+ <section class="card">
+  <h2 id="name">در حال دریافت اطلاعات...</h2>
+  <div class="temp" id="temp">--°</div>
+  <p id="desc">وضعیت هوا</p>
+  <div class="details">
+   <div class="detail">💧 رطوبت: <b id="humidity">--</b>%</div>
+   <div class="detail">💨 سرعت باد: <b id="wind">--</b> km/h</div>
+   <div class="detail">🌧️ بارش: <b id="rain">--</b> mm</div>
+   <div class="detail">🌡️ احساس دما: <b id="feel">--</b>°</div>
+  </div>
+ </section>
+ <h2>پیش‌بینی ساعتی</h2>
+ <div class="hourly card" id="hours">در حال بارگذاری...</div>
+ <footer>اطلاعات هواشناسی از Open-Meteo</footer>
+</main>
+<script>
+async function searchCity(){
+ const city=document.getElementById('city').value.trim();
+ if(!city)return alert('نام شهر را وارد کنید');
+ try{
+  document.getElementById('name').textContent='در حال جستجو...';
+  const g=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(city)+'&count=1&language=fa&format=json');
+  const geo=await g.json();
+  if(!geo.results)throw Error('شهر پیدا نشد');
+  await loadWeather(geo.results[0].latitude,geo.results[0].longitude,geo.results[0].name);
+ }catch(e){alert('خطا در دریافت اطلاعات. دوباره تلاش کنید.')}
+}
+async function loadWeather(lat,lon,name){
+ const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation&forecast_days=2&timezone=auto`;
+ const r=await fetch(url);
+ const d=await r.json();
+ const c=d.current;
+ document.getElementById('name').textContent=name;
+ document.getElementById('temp').textContent=Math.round(c.temperature_2m)+'°';
+ document.getElementById('humidity').textContent=c.relative_humidity_2m;
+ document.getElementById('wind').textContent=c.wind_speed_10m;
+ document.getElementById('rain').textContent=c.precipitation;
+ document.getElementById('feel').textContent=Math.round(c.apparent_temperature);
+ const descriptions={0:'آسمان صاف',1:'عمدتاً صاف',2:'نیمه‌ابری',3:'ابری',45:'مه',48:'مه یخ‌زده',51:'نم‌نم باران',61:'باران',63:'باران متوسط',65:'باران شدید',71:'برف',73:'برف متوسط',75:'برف شدید',80:'رگبار',95:'رعدوبرق'};
+ document.getElementById('desc').textContent=descriptions[c.weather_code]||'وضعیت متغیر';
+ const box=document.getElementById('hours');
+ box.innerHTML='';
+ for(let i=0;i<24;i++){
+  const t=d.hourly.time[i].slice(11,16);
+  box.innerHTML+=`<div class="hour"><b>${t}</b><p>${Math.round(d.hourly.temperature_2m[i])}°</p><p>🌧️ ${d.hourly.precipitation_probability[i]??0}%</p></div>`;
+ }
+}
+loadWeather(36.2688,50.0041,'قزوین');
+</script>
+</body>
+</html>
